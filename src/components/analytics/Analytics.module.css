@@ -1,0 +1,7 @@
+.banner { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 1000; max-width: 720px; margin: 0 auto; display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 14px 18px; background: #0b1f33; color: #fff; border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.35); font-size: 14px; line-height: 1.4; }
+.banner p { margin: 0; flex: 1 1 280px; }
+.banner a { color: #e0b44c; text-decoration: underline; }
+.actions { display: flex; gap: 8px; }
+.accept, .reject { cursor: pointer; border-radius: 8px; padding: 9px 18px; font-size: 14px; font-weight: 600; border: 1px solid #e0b44c; }
+.accept { background: #e0b44c; color: #0b1f33; }
+.reject { background: transparent; color: #fff; }

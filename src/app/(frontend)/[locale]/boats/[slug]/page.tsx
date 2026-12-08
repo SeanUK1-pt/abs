@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 import Link from 'next/link'
+import { TrackBoat } from '@/components/analytics/TrackBoat'
 import { EnquiryForm } from '@/components/forms/EnquiryForm'
 import { BoatCard } from '@/components/boats/BoatCard'
 import { BrokerageDisclaimer } from '@/components/boats/BrokerageDisclaimer'
@@ -259,6 +260,7 @@ export default async function BoatPage({ params }: { params: Promise<{ locale: s
 
   return (
     <>
+      <TrackBoat model={boat.title} brand={make} condition={boat.condition} category={optionLabel(BOAT_TYPES, boat.boat_type, 'en') ?? undefined} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

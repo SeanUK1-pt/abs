@@ -6,6 +6,7 @@ import { Header } from '@/components/layout/Header'
 import { Footer } from '@/components/layout/Footer'
 import { PromoBanner } from '@/components/layout/PromoBanner'
 import { PreviewNotice } from '@/components/layout/PreviewNotice'
+import { Analytics } from '@/components/analytics/Analytics'
 import { PremiumEffects } from '@/components/ui/PremiumEffects'
 import { getLocaleFromParam } from '@/lib/locale'
 import { getMainNav, getFooterNav, getSiteSettings, getPromoBanner } from '@/lib/navigation'
@@ -51,6 +52,7 @@ export default async function RootLayout({
         <main>{children}</main>
         <Footer locale={locale} navItems={footerNav} siteSettings={siteSettings} />
         <PremiumEffects />
+        <Analytics locale={locale} />
         {preview && <PreviewNotice locale={locale} />}
       </body>
     </html>

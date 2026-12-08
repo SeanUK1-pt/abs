@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { localePath } from '@/lib/localePath'
+import { getTrackContext, track } from '@/lib/analytics'
 import styles from './EnquiryForm.module.css'
 
 const L: Record<string, Record<string, string>> = {
@@ -97,6 +98,9 @@ export function EnquiryForm({ listingTitle, listingType, listingId, locale = 'en
         body: JSON.stringify({ ...form, listing_title: listingTitle, listing_type: listingType, listing_id: listingId, website, ts: renderedAt, turnstile_token: token, locale }),
       })
       if (!res.ok) throw new Error('Failed')
+      // Only after the server accepted the enquiry; no personal data is sent.
+      const ctx = getTrackContext()
+      track('generate_lead', { form_name: `${listingType}_enquiry`, boat_model: ctx.boat_model, brand: ctx.brand, boat_condition: ctx.boat_condition })
       setStatus('sent')
     } catch {
       setStatus('error')
