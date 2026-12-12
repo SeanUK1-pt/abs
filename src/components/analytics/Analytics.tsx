@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ADS_ID, CONSENT_KEY, GA_ID, LINKER_DOMAINS, getTrackContext, track } from '@/lib/analytics'
+import { CONSENT_KEY, GA_ID, LINKER_DOMAINS, getTrackContext, track } from '@/lib/analytics'
 import { localePath } from '@/lib/localePath'
 import styles from './Analytics.module.css'
 
@@ -34,7 +34,6 @@ function grant() {
   document.head.appendChild(s)
   window.gtag!('js', new Date())
   window.gtag!('config', GA_ID)
-  if (ADS_ID) window.gtag!('config', ADS_ID)
   window.dispatchEvent(new Event('abs-consent-granted'))
 }
 

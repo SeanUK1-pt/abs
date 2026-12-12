@@ -1,7 +1,6 @@
-// Client-side GA4 / Google Ads helpers. Nothing here sends personal data
+// Client-side GA4 helpers. Nothing here sends personal data
 // (no names, emails, phone numbers) — only boat model, brand and condition.
 export const GA_ID = process.env.NEXT_PUBLIC_GA_ID || 'G-XJF1FF37Y5'
-export const ADS_ID = process.env.NEXT_PUBLIC_ADS_ID || 'AW-995506398'
 export const SITE = 'algarveboatsales.com'
 export const CONSENT_KEY = 'abs_consent'
 // Domains that share one GA4 client_id (cross-domain linking).
