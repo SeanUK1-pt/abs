@@ -13,6 +13,7 @@ import { Models } from './collections/Models'
 import { Pages } from './collections/Pages'
 import { Media } from './collections/Media'
 import { Enquiries } from './collections/Enquiries'
+import { QuarantinedEnquiries } from './collections/QuarantinedEnquiries'
 import { Updates } from './collections/Updates'
 import { Users } from './collections/Users'
 
@@ -44,6 +45,7 @@ export default buildConfig({
     Media,
     Updates,
     Enquiries,
+    QuarantinedEnquiries,
     Users,
   ],
   globals: [MainNavigation, FooterNavigation, SiteSettings, PromoBanner],

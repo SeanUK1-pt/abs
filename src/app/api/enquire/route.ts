@@ -2,153 +2,141 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 import { forwardEnquiryToAbg } from '@/lib/abgLeads'
-
-const MIN_FILL_MS = 3000
-const RATE_WINDOW_MS = 10 * 60 * 1000
-const RATE_MAX = 3
-const hits = new Map<string, number[]>()
-
-function rateLimited(ip: string): boolean {
-  const now = Date.now()
-  const recent = (hits.get(ip) || []).filter(t => now - t < RATE_WINDOW_MS)
-  recent.push(now)
-  hits.set(ip, recent)
-  if (hits.size > 5000) {
-    for (const [k, v] of hits) if (v.every(t => now - t >= RATE_WINDOW_MS)) hits.delete(k)
-  }
-  return recent.length > RATE_MAX
-}
+import { createEnquiryHandler, type CleanEnquiry } from '@/lib/enquiryHandler'
 
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-function looksLikeSpam(name: string, message: string): boolean {
-  const links = (message.match(/https?:\/\/|www\./gi) || []).length
-  if (links > 3) return true
-  if (/https?:\/\/|www\./i.test(name)) return true
-  return false
-}
-
-async function verifyTurnstile(token: unknown, ip: string): Promise<boolean> {
+// Server-side Turnstile check. Fails CLOSED: with no secret configured in
+// production the form refuses everything instead of letting it all through.
+async function verifyTurnstile(token: string, ip: string): Promise<boolean> {
   const secret = process.env.TURNSTILE_SECRET_KEY
   if (!secret) {
-    console.warn('TURNSTILE_SECRET_KEY not set — skipping CAPTCHA verification')
+    if (process.env.NODE_ENV === 'production') {
+      console.error('TURNSTILE_SECRET_KEY is not set — rejecting enquiry')
+      return false
+    }
+    console.warn('TURNSTILE_SECRET_KEY not set — skipping CAPTCHA verification (development only)')
     return true
   }
-  if (typeof token !== 'string' || !token) return false
   try {
     const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ secret, response: token, ...(ip !== 'unknown' ? { remoteip: ip } : {}) }),
+      signal: AbortSignal.timeout(8000),
     })
     const data = await res.json()
     return data.success === true
   } catch (e) {
-    console.error('Turnstile verify failed:', e)
+    console.error('Turnstile verify failed:', (e as Error)?.name || 'error')
     return false
   }
 }
 
-export async function POST(req: NextRequest) {
+async function sendNotification(e: CleanEnquiry) {
+  if (!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.CONTACT_EMAIL)) return
   try {
-    const body = await req.json()
-    const { name, email, phone, message, contact_method, listing_title, listing_type, listing_id, website, ts, turnstile_token, locale: formLocale } = body
+    const nodemailer = await import('nodemailer')
+    const transporter = nodemailer.default.createTransport({
+      host: process.env.SMTP_HOST,
+      port: Number(process.env.SMTP_PORT) || 587,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    })
+    await transporter.sendMail({
+      from: `Sales Website <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
+      replyTo: `${e.name.replace(/[\r\n<>"]/g, '')} <${e.email}>`,
+      to: process.env.CONTACT_EMAIL,
+      subject: `New Enquiry: ${(e.listing_title || 'General').replace(/[\r\n]/g, ' ')}`,
+      html: `
+        <h2>New Boat Enquiry</h2>
+        <p><strong>Listing:</strong> ${esc(e.listing_title || 'General')}</p>
+        <p><strong>Name:</strong> ${esc(e.name)}</p>
+        <p><strong>Email:</strong> ${esc(e.email)}</p>
+        <p><strong>Phone:</strong> ${esc(e.phone || 'Not provided')}</p>
+        <p><strong>Preferred Contact:</strong> ${esc(e.contact_method || 'email')}</p>
+        <hr/>
+        <p><strong>Message:</strong></p>
+        <p>${esc(e.message).replace(/\n/g, '<br/>')}</p>
+      `,
+    })
+  } catch (emailErr) {
+    console.error('Email send failed:', emailErr)
+    // Don't fail the request if email fails
+  }
+}
 
-    // Bots fill the hidden honeypot or submit instantly. Pretend success so they don't adapt.
-    const tooFast = typeof ts === 'number' ? Date.now() - ts < MIN_FILL_MS : true
-    if (website || tooFast) return NextResponse.json({ success: true })
-
-    if (typeof name !== 'string' || typeof email !== 'string' || typeof message !== 'string' || !name || !email || !message) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
-    }
-    if (name.length > 100 || email.length > 200 || message.length > 3000 || String(phone || '').length > 40) {
-      return NextResponse.json({ error: 'Invalid input' }, { status: 400 })
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return NextResponse.json({ error: 'Invalid email' }, { status: 400 })
-    }
-
-    const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown'
-    if (rateLimited(ip)) {
-      return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
-    }
-
-    if (!(await verifyTurnstile(turnstile_token, ip))) {
-      return NextResponse.json({ error: 'CAPTCHA failed' }, { status: 400 })
-    }
-
-    if (looksLikeSpam(name, message)) return NextResponse.json({ success: true })
-
+const handle = createEnquiryHandler({
+  now: Date.now,
+  verifyTurnstile,
+  log: msg => console.warn(`[enquire] ${msg}`),
+  isRepeat: async (email, message) => {
     const payload = await getPayload({ config })
-
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+    const r = await payload.find({
+      collection: 'enquiries',
+      limit: 1,
+      depth: 0,
+      pagination: false,
+      where: { and: [{ email: { equals: email } }, { message: { equals: message } }, { createdAt: { greater_than: since } }] },
+    })
+    return r.docs.length > 0
+  },
+  saveEnquiry: async e => {
+    const payload = await getPayload({ config })
     await payload.create({
       collection: 'enquiries',
       data: {
-        name,
-        email,
-        phone: phone || '',
-        message,
-        contact_method: contact_method || 'email',
-        listing_title: listing_title || '',
-        listing_type: listing_type || 'general',
-        listing_id: listing_id || '',
+        name: e.name,
+        email: e.email,
+        phone: e.phone,
+        message: e.message,
+        contact_method: e.contact_method as 'email' | 'phone' | 'whatsapp',
+        listing_title: e.listing_title,
+        listing_type: e.listing_type as 'boat' | 'trailer' | 'general',
+        listing_id: e.listing_id,
       },
     })
-
-    // Also pass it to the ABG lead tracker. Only reached for genuinely accepted
-    // enquiries (every spam path above has already returned). Not awaited, so the
-    // visitor never waits on it, and it can never change the response.
+  },
+  quarantine: async q => {
+    const payload = await getPayload({ config })
+    await payload.create({ collection: 'quarantined-enquiries', data: q })
+  },
+  afterAccept: (e, meta) => {
+    // Only reached for genuinely accepted enquiries. Not awaited, so the
+    // visitor never waits on it and it can never change the response.
     void forwardEnquiryToAbg({
-      name,
-      email,
-      phone,
-      message,
-      listingTitle: listing_title,
-      listingType: listing_type,
-      listingId: listing_id,
-      contactMethod: contact_method,
-      locale: formLocale,
-      sourceUrl: req.headers.get('referer') ?? undefined,
-    }).catch(e => console.error('ABG lead tracker: unexpected error:', (e as Error)?.name || 'error'))
+      name: e.name,
+      email: e.email,
+      phone: e.phone,
+      message: e.message,
+      listingTitle: e.listing_title,
+      listingType: e.listing_type,
+      listingId: e.listing_id,
+      contactMethod: e.contact_method,
+      locale: e.locale,
+      sourceUrl: meta.sourceUrl,
+    }).catch(err => console.error('ABG lead tracker: unexpected error:', (err as Error)?.name || 'error'))
+    void sendNotification(e)
+  },
+})
 
-    // Send email notification if SMTP is configured
-    if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.CONTACT_EMAIL) {
-      try {
-        const nodemailer = await import('nodemailer')
-        const transporter = nodemailer.default.createTransport({
-          host: process.env.SMTP_HOST,
-          port: Number(process.env.SMTP_PORT) || 587,
-          auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-        })
-
-        await transporter.sendMail({
-          from: `Sales Website <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
-          replyTo: `${name.replace(/[\r\n<>"]/g, '')} <${email}>`,
-          to: process.env.CONTACT_EMAIL,
-          subject: `New Enquiry: ${String(listing_title || 'General').replace(/[\r\n]/g, ' ')}`,
-          html: `
-            <h2>New Boat Enquiry</h2>
-            <p><strong>Listing:</strong> ${esc(String(listing_title || 'General'))}</p>
-            <p><strong>Name:</strong> ${esc(name)}</p>
-            <p><strong>Email:</strong> ${esc(email)}</p>
-            <p><strong>Phone:</strong> ${esc(String(phone || 'Not provided'))}</p>
-            <p><strong>Preferred Contact:</strong> ${esc(String(contact_method || 'email'))}</p>
-            <hr/>
-            <p><strong>Message:</strong></p>
-            <p>${esc(message).replace(/\n/g, '<br/>')}</p>
-          `,
-        })
-      } catch (emailErr) {
-        console.error('Email send failed:', emailErr)
-        // Don't fail the request if email fails
-      }
-    }
-
-    return NextResponse.json({ success: true })
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json()
+    // nginx overwrites X-Real-IP with the real client address. Never trust the
+    // first X-Forwarded-For entry: the client can put anything there.
+    const xff = (req.headers.get('x-forwarded-for') || '').split(',').map(s => s.trim()).filter(Boolean)
+    const ip = req.headers.get('x-real-ip') || xff[xff.length - 1] || 'unknown'
+    const r = await handle(body ?? {}, {
+      ip,
+      userAgent: req.headers.get('user-agent') ?? undefined,
+      referer: req.headers.get('referer') ?? undefined,
+    })
+    return NextResponse.json(r.body, { status: r.status })
   } catch (err) {
-    console.error('Enquiry error:', err)
-    return NextResponse.json({ error: 'Server error' }, { status: 500 })
+    console.error('Enquiry error:', (err as Error)?.name || 'error')
+    return NextResponse.json({ error: 'server' }, { status: 500 })
   }
 }
