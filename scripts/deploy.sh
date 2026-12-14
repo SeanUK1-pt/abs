@@ -30,7 +30,7 @@ cd "$(dirname "$0")/.."
 NAME_A=abs-website;   PORT_A=3000
 NAME_B=abs-website-b; PORT_B=3100
 PORT_TEST=3199
-PATHS=(/ /pt /boats /pt/boats /contact /privacy-policy /sitemap.xml)
+PATHS=(/ /pt /boats /pt/boats /contact /privacy /pt/privacidade /sitemap.xml)
 CMD=${1:-deploy}
 
 log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
