@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 import { forwardEnquiryToAbg } from '@/lib/abgLeads'
-import { createEnquiryHandler, type CleanEnquiry } from '@/lib/enquiryHandler'
+import { createEnquiryHandler, type CleanEnquiry, type QuarantineRecord } from '@/lib/enquiryHandler'
+import { makeLimiter } from '@/lib/enquiryGuard'
 
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -67,6 +68,44 @@ async function sendNotification(e: CleanEnquiry) {
   }
 }
 
+// Heads-up to the sales inbox when the spam filter holds a message. Short, with
+// the message defanged (no live links). Capped per hour so a flood of spam can't
+// flood the inbox; everything is still saved in the admin either way.
+const alertLimiter = makeLimiter(60 * 60 * 1000, 10)
+const defang = (s: string) => s.replace(/https?:\/\//gi, 'hxxp://').replace(/\./g, '[.]')
+
+async function sendQuarantineAlert(q: QuarantineRecord) {
+  if (!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.CONTACT_EMAIL)) return
+  if (alertLimiter.full('all')) return
+  alertLimiter.add('all')
+  try {
+    const nodemailer = await import('nodemailer')
+    const transporter = nodemailer.default.createTransport({
+      host: process.env.SMTP_HOST,
+      port: Number(process.env.SMTP_PORT) || 587,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    })
+    const snippet = q.message.length > 250 ? `${q.message.slice(0, 250)}…` : q.message
+    await transporter.sendMail({
+      from: `Sales Website <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
+      to: process.env.CONTACT_EMAIL,
+      subject: `[Held by spam filter] ${q.name.replace(/[\r\n]/g, ' ').slice(0, 60)}`,
+      html: `
+        <p>The spam filter held this enquiry. It was <strong>not</strong> counted as a lead and not sent to the lead tracker. If it is genuine, contact the sender directly.</p>
+        <p><strong>Why held:</strong> ${esc(q.reason)}</p>
+        <p><strong>Name:</strong> ${esc(q.name)}<br/>
+        <strong>Email:</strong> ${esc(defang(q.email))}<br/>
+        <strong>Phone:</strong> ${esc(q.phone || 'Not provided')}<br/>
+        <strong>Listing:</strong> ${esc(q.listing_title || 'General')}</p>
+        <p><strong>Message (links disabled):</strong><br/>${esc(defang(snippet)).replace(/\n/g, '<br/>')}</p>
+        <p>Full text: admin → Quarantined Enquiries.</p>
+      `,
+    })
+  } catch (err) {
+    console.error('Quarantine alert failed:', (err as Error)?.name || 'error')
+  }
+}
+
 const handle = createEnquiryHandler({
   now: Date.now,
   verifyTurnstile,
@@ -102,6 +141,7 @@ const handle = createEnquiryHandler({
   quarantine: async q => {
     const payload = await getPayload({ config })
     await payload.create({ collection: 'quarantined-enquiries', data: q })
+    void sendQuarantineAlert(q)
   },
   afterAccept: (e, meta) => {
     // Only reached for genuinely accepted enquiries. Not awaited, so the
