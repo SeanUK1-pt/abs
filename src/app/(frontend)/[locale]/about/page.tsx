@@ -68,7 +68,6 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
               <div>
                 <strong>Miguel Gonçalves</strong>
                 <span>{t('about_sales_role')}</span>
-                <a href="mailto:miguel@algarveboatgroup.com">miguel@algarveboatgroup.com</a>
                 <a href="tel:+351963692451">+351 963 692 451</a>
               </div>
             </div>

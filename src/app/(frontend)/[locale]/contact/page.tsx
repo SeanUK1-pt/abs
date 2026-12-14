@@ -71,7 +71,6 @@ export default async function ContactPage({
                 <div>
                   <strong>{t('contact_sales_dir')}</strong>
                   <p>Miguel Gonçalves</p>
-                  <a href="mailto:miguel@algarveboatgroup.com">miguel@algarveboatgroup.com</a>
                   <a href="tel:+351963692451">+351 963 692 451</a>
                 </div>
               </div>
