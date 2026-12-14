@@ -273,7 +273,6 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     url: BASE,
     image: `${BASE}/media/general-hero-2.png`,
     telephone: siteSettings?.contact_phone || '+351282045109',
-    email: siteSettings?.contact_email || 'info@algarveboatsales.com',
     priceRange: '€€€',
     address: {
       '@type': 'PostalAddress',

@@ -29,7 +29,6 @@ interface FooterProps {
 export function Footer({ locale, navItems, siteSettings }: FooterProps) {
   const t = getTranslations(locale)
   const siteName = siteSettings?.site_name || 'Algarve Boat Sales'
-  const email = siteSettings?.contact_email || 'info@algarveboatsales.com'
   const phone = siteSettings?.contact_phone || '(+351) 282 045 109'
   const whatsapp = siteSettings?.whatsapp_number || '+351963692451'
 
@@ -52,7 +51,6 @@ export function Footer({ locale, navItems, siteSettings }: FooterProps) {
             <div className={styles.contact}>
               <p>📍 Marina de Lagos, Loja 11, Lagos</p>
               {phone && <p>📞 <a href={`tel:${phone.replace(/\s/g,'')}`}>{phone}</a></p>}
-              {email && <p>✉️ <a href={`mailto:${email}`}>{email}</a></p>}
               {whatsapp && <p>💬 <a href={`https://wa.me/${whatsapp.replace(/[^0-9]/g,'')}`}>WhatsApp</a></p>}
             </div>
           </div>

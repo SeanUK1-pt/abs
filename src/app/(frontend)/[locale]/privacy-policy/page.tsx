@@ -2,7 +2,7 @@ import styles from '../terms-and-conditions/legal.module.css'
 import { getLocaleFromParam } from '@/lib/locale'
 import { getPageData } from '@/lib/getPage'
 import { RichText } from '@/components/ui/RichText'
-import { hreflangAlternates } from '@/lib/localePath'
+import { hreflangAlternates, localePath } from '@/lib/localePath'
 
 export const revalidate = 300
 
@@ -34,8 +34,8 @@ export default async function PrivacyPage({ params }: { params: Promise<{ locale
         ) : (
           // Never leave a legal page empty if the CMS text is ever cleared or unavailable.
           <p>
-            {locale === 'pt' ? 'Para obter a nossa política de privacidade, contacte ' : 'To request a copy of our privacy policy, please contact '}
-            <a href="mailto:info@algarveboatsales.com">info@algarveboatsales.com</a>.
+            {locale === 'pt' ? 'Para obter a nossa política de privacidade, utilize a nossa ' : 'To request a copy of our privacy policy, please use our '}
+            <a href={localePath(locale, '/contact')}>{locale === 'pt' ? 'página de contacto' : 'contact page'}</a>.
           </p>
         )}
       </div>

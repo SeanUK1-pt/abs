@@ -49,7 +49,6 @@ export default async function MastercraftPage({ params }: { params: Promise<{ lo
     url: `${BASE}/brands/mastercraft`,
     image: `${BASE}/media/mastercraft-x-hero.webp`,
     telephone: siteSettings?.contact_phone || '+351282045109',
-    email: siteSettings?.contact_email || 'info@algarveboatsales.com',
     brand: { '@type': 'Brand', name: 'MasterCraft' },
     address: {
       '@type': 'PostalAddress',

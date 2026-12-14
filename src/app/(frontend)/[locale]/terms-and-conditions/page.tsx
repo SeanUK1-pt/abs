@@ -62,7 +62,7 @@ export default async function TermsPage({ params }: { params: Promise<{ locale: 
         <p>All prices shown on this website are indicative and subject to change without notice. Algarve Boat Sales reserves the right to withdraw any listing at any time. Prices are shown in Euros (EUR) unless otherwise stated. IVA/VAT status is indicated on each individual listing.</p>
 
         <h2>Contact</h2>
-        <p>If you have any questions about these Terms & Conditions, please contact us at <a href="mailto:info@algarveboatsales.com">info@algarveboatsales.com</a>.</p>
+        <p>If you have any questions about these Terms & Conditions, please get in touch through our <a href="/contact">contact page</a>.</p>
       </div>
     </div>
   )
