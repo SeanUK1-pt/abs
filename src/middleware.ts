@@ -1,7 +1,8 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { localePath } from '@/lib/localePath'
+import { localePath, privacyPath } from '@/lib/localePath'
 import { LEGACY_REDIRECTS } from '@/lib/legacyRedirects'
 
+const PRIVACY_ALIASES = new Set(['/privacy', '/privacidade', '/privacy-policy', '/politica-de-privacidade'])
 const LEGACY_MAP = new Map(LEGACY_REDIRECTS.map(r => [r.from, r.to]))
 
 function isExcluded(pathname: string): boolean {
@@ -44,6 +45,14 @@ export function middleware(req: NextRequest) {
   //    redirect twice (once to /pt/listings/..., then again to /pt/boats/...).
   const { locale, bare } = stripLocalePrefix(pathname)
   const normalizedBare = bare.length > 1 ? bare.replace(/\/+$/, '') : bare
+
+  // Privacy & Cookie Policy: one canonical URL per language, everything else
+  // (old /privacy-policy, /pt/privacy, /privacidade on the English side) redirects to it.
+  if (PRIVACY_ALIASES.has(normalizedBare)) {
+    const dest = privacyPath(locale)
+    if (pathname !== dest) return NextResponse.redirect(new URL(dest, req.url), 301)
+  }
+
   const legacyDest = LEGACY_MAP.get(normalizedBare)
   if (legacyDest) {
     // localePath('pt', '/') naively concatenates to '/pt/', which would take

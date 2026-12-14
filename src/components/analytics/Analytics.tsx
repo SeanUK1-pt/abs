@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from 'react'
 import { CONSENT_KEY, GA_ID, LINKER_DOMAINS, getTrackContext, track } from '@/lib/analytics'
-import { localePath } from '@/lib/localePath'
+import { privacyPath } from '@/lib/localePath'
 import styles from './Analytics.module.css'
 
 const TEXT: Record<string, { msg: string; link: string; accept: string; reject: string }> = {
-  en: { msg: 'We use cookies to measure how visitors use our site and to improve our advertising.', link: 'Privacy Policy', accept: 'Accept', reject: 'Decline' },
-  pt: { msg: 'Utilizamos cookies para medir a utilização do site e melhorar a nossa publicidade.', link: 'Política de Privacidade', accept: 'Aceitar', reject: 'Recusar' },
+  en: { msg: 'We use cookies to measure how visitors use our site and to improve our advertising.', link: 'Privacy & Cookie Policy', accept: 'Accept', reject: 'Decline' },
+  pt: { msg: 'Utilizamos cookies para medir a utilização do site e melhorar a nossa publicidade.', link: 'Política de Privacidade e Cookies', accept: 'Aceitar', reject: 'Recusar' },
 }
 
 function setup() {
@@ -20,6 +20,19 @@ function setup() {
   // Consent Mode v2: everything denied until the visitor accepts.
   window.gtag('consent', 'default', { ad_storage: 'denied', analytics_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', wait_for_update: 500 })
   window.gtag('set', 'linker', { domains: LINKER_DOMAINS })
+}
+
+// Withdraw: tell Google consent is denied again and remove the Analytics cookies
+// (_ga, _ga_*, _gid, _gat*) that were set on this domain.
+function revoke() {
+  if (window.gtag) window.gtag('consent', 'update', { ad_storage: 'denied', analytics_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' })
+  const host = location.hostname
+  const domains = ['', host, `.${host}`, `.${host.replace(/^www\./, '')}`]
+  for (const part of document.cookie.split(';')) {
+    const name = part.split('=')[0].trim()
+    if (!/^(_ga|_gid|_gat|_gcl)/.test(name)) continue
+    for (const d of domains) document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/${d ? `; domain=${d}` : ''}`
+  }
 }
 
 function grant() {
@@ -61,7 +74,13 @@ export function Analytics({ locale = 'en' }: { locale?: string }) {
       else if (/^mailto:/i.test(href)) track('email_click', params)
     }
     document.addEventListener('click', onClick, true)
-    return () => document.removeEventListener('click', onClick, true)
+    // Footer "Cookie settings" reopens the banner so the choice can be changed.
+    const reopen = () => setAsk(true)
+    window.addEventListener('abs-open-consent', reopen)
+    return () => {
+      document.removeEventListener('click', onClick, true)
+      window.removeEventListener('abs-open-consent', reopen)
+    }
   }, [])
 
   if (!GA_ID || !ask) return null
@@ -69,6 +88,7 @@ export function Analytics({ locale = 'en' }: { locale?: string }) {
   function choose(granted: boolean) {
     try { localStorage.setItem(CONSENT_KEY, granted ? 'granted' : 'denied') } catch {}
     if (granted) grant()
+    else revoke()
     setAsk(false)
   }
 
@@ -76,7 +96,7 @@ export function Analytics({ locale = 'en' }: { locale?: string }) {
     <div className={styles.banner} role="dialog" aria-label="Cookies">
       <p>
         {t.msg}{' '}
-        <a href={localePath(locale, '/privacy-policy')}>{t.link}</a>
+        <a href={privacyPath(locale)}>{t.link}</a>
       </p>
       <div className={styles.actions}>
         <button type="button" onClick={() => choose(false)} className={styles.reject}>{t.reject}</button>

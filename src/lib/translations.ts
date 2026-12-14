@@ -485,6 +485,8 @@ const translations = {
     footer_contact: 'Contact',
     footer_terms: 'Terms & Conditions',
     footer_privacy: 'Privacy Policy',
+    footer_privacy_short: 'Privacy',
+    footer_cookie_settings: 'Cookie settings',
     footer_rights: 'All rights reserved.',
 
     // About page
@@ -1068,6 +1070,8 @@ const translations = {
     footer_contact: 'Contacto',
     footer_terms: 'Termos e Condições',
     footer_privacy: 'Política de Privacidade',
+    footer_privacy_short: 'Privacidade',
+    footer_cookie_settings: 'Definições de cookies',
     footer_rights: 'Todos os direitos reservados.',
 
     // About page

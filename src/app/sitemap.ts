@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { getPayload } from 'payload'
 import config from '@payload-config'
+import { PRIVACY_UPDATED_ISO } from '@/lib/privacyPolicy'
 
 const BASE = 'https://www.algarveboatsales.com'
 
@@ -35,7 +36,6 @@ const STATIC_ENTRIES: StaticEntry[] = [
   { path: '/maintenance',         changeFrequency: 'monthly', priority: 0.6, pageSlug: 'maintenance' },
   { path: '/boat-storage',        changeFrequency: 'monthly', priority: 0.6, pageSlug: 'boat-storage' },
   { path: '/terms-and-conditions', changeFrequency: 'yearly', priority: 0.2, pageSlug: 'terms-and-conditions' },
-  { path: '/privacy-policy',      changeFrequency: 'yearly',  priority: 0.2, pageSlug: 'privacy-policy' },
 ]
 
 function makeEntries(
@@ -104,5 +104,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       )
     )
 
-  return [...staticEntries, ...boatEntries, ...trailerEntries]
+  // Privacy & Cookie Policy: different slug per language, so built by hand.
+  const privacyAlternates = { languages: { en: `${BASE}/privacy`, pt: `${BASE}/pt/privacidade`, 'x-default': `${BASE}/privacy` } }
+  const privacyDate = new Date(PRIVACY_UPDATED_ISO)
+  const privacyEntries: MetadataRoute.Sitemap = [
+    { url: `${BASE}/privacy`, changeFrequency: 'yearly', priority: 0.3, lastModified: privacyDate, alternates: privacyAlternates },
+    { url: `${BASE}/pt/privacidade`, changeFrequency: 'yearly', priority: 0.3, lastModified: privacyDate, alternates: privacyAlternates },
+  ]
+
+  return [...staticEntries, ...privacyEntries, ...boatEntries, ...trailerEntries]
 }

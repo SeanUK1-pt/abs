@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import type { Locale } from '@/lib/locale'
 import { getTranslations } from '@/lib/translations'
-import { localePath } from '@/lib/localePath'
+import { localePath, privacyPath } from '@/lib/localePath'
+import { CookieSettingsLink } from './CookieSettingsLink'
 import styles from './Footer.module.css'
 
 const FOOTER_TRANSLATIONS: Record<string, string> = {
@@ -33,9 +34,11 @@ export function Footer({ locale, navItems, siteSettings }: FooterProps) {
   const whatsapp = siteSettings?.whatsapp_number || '+351963692451'
 
   // Split navItems into two columns
-  const mid = Math.ceil(navItems.length / 2)
-  const col1 = navItems.slice(0, mid)
-  const col2 = navItems.slice(mid)
+  // The Privacy link lives in the bottom bar next to Cookie settings, so skip a CMS duplicate.
+  const items = navItems.filter(i => !/privacy/i.test(i.link))
+  const mid = Math.ceil(items.length / 2)
+  const col1 = items.slice(0, mid)
+  const col2 = items.slice(mid)
 
   return (
     <footer className={styles.footer}>
@@ -101,6 +104,11 @@ export function Footer({ locale, navItems, siteSettings }: FooterProps) {
         </div>
 
         <div className={styles.bottom}>
+          <p className={styles.legalLinks}>
+            <Link href={privacyPath(locale)}>{t('footer_privacy_short')}</Link>
+            <span aria-hidden="true">·</span>
+            <CookieSettingsLink label={t('footer_cookie_settings')} />
+          </p>
           <p>© {new Date().getFullYear()} {siteName}. {t('footer_rights')} | Marina de Lagos, Portugal</p>
         </div>
       </div>

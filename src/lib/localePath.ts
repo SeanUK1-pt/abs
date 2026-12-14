@@ -13,3 +13,16 @@ export function hreflangAlternates(path: string) {
     'x-default': `${BASE}${path}`,
   }
 }
+
+// Privacy & Cookie Policy: the Portuguese page has its own slug, so localePath()
+// (which only adds a /pt prefix) cannot build it.
+export const PRIVACY_BASE = 'https://www.algarveboatsales.com'
+export function privacyPath(locale: string): string {
+  return locale === 'pt' ? '/pt/privacidade' : '/privacy'
+}
+export function privacyCanonical(locale: string): string {
+  return `${PRIVACY_BASE}${privacyPath(locale)}`
+}
+export function privacyAlternates() {
+  return { 'en': privacyCanonical('en'), 'pt': privacyCanonical('pt'), 'x-default': privacyCanonical('en') }
+}
