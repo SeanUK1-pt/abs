@@ -37,12 +37,15 @@ export default async function RootLayout({
   const { locale: localeParam } = await params
   const locale = getLocaleFromParam(localeParam)
   const preview = (await draftMode()).isEnabled
-  const [mainNav, footerNav, siteSettings, promoBanner] = await Promise.all([
+  const [mainNav, footerNav, rawSiteSettings, promoBanner] = await Promise.all([
     getMainNav(locale),
     getFooterNav(locale),
     getSiteSettings(),
     getPromoBanner(locale, preview),
   ])
+  // The public email address is deliberately not shown anywhere (spam). Strip it
+  // here so it is not sent to the browser inside the page data either.
+  const siteSettings = rawSiteSettings ? { ...rawSiteSettings, contact_email: undefined } : rawSiteSettings
 
   return (
     <html lang={locale} className={`${inter.variable} ${sora.variable}`}>
