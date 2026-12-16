@@ -10,7 +10,8 @@
  * Prerequisites:
  *   - Payload dev server NOT running (this script starts its own connection)
  *   - MongoDB running locally
- *   - SSH key at ~/.ssh/id_ed25519 authorised on the server
+ *   - Environment (never commit these): WP_SSH_HOST, WP_SSH_USER, WP_SSH_KEY (path to the
+ *     private key file), WP_DB_USER, WP_DB_PASSWORD, WP_DB_NAME
  */
 
 import { createTunnel } from 'tunnel-ssh'
@@ -25,18 +26,24 @@ import type { Server } from 'net'
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
+function need(name: string): string {
+  const v = process.env[name]
+  if (!v) throw new Error(`Set ${name} in the environment before running this script`)
+  return v
+}
+
 const SSH_CONFIG = {
-  host: 'algarveboatrental.com',
+  host: need('WP_SSH_HOST'),
   port: 22,
-  username: 'administrator',
-  privateKey: fs.readFileSync(path.join(process.env.HOME || '~', '.ssh', 'id_ed25519')),
+  username: need('WP_SSH_USER'),
+  privateKey: fs.readFileSync(need('WP_SSH_KEY')),
 }
 
 const MYSQL_CONFIG = {
   host: '127.0.0.1',
-  user: 'wp_user_abs',
-  password: 'ABS_1302_dwqis',
-  database: 'wp_abs_99483',
+  user: need('WP_DB_USER'),
+  password: need('WP_DB_PASSWORD'),
+  database: need('WP_DB_NAME'),
 }
 
 const LOCAL_TUNNEL_PORT = 13307
